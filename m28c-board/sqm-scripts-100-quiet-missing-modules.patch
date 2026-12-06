@@ -1,0 +1,19 @@
+--- a/src/functions.sh
++++ b/src/functions.sh
+@@ -226,8 +226,16 @@
+ 
+ do_modules() {
+     for m in $ALL_MODULES; do
+-        [ -d /sys/module/${m} ] || ${INSMOD} $m 2>>${OUTPUT_TARGET}
++        [ -d /sys/module/${m} ] && continue
++        # Not every one of ALL_MODULES is available on every target (act_ipt
++        # and nss-ifb are NSS/Qualcomm extras). Plain modprobe logs
++        # "failed to find a module named ..." through the kernel logger even
++        # with stderr redirected, which spams syslog on every SQM start.
++        case "${INSMOD##*/}" in
++            modprobe) ${INSMOD} -q "$m" 2>>${OUTPUT_TARGET} ;;
++            *)        ${INSMOD} "$m" 2>>${OUTPUT_TARGET} ;;
++        esac
+     done
+ }
+ 
