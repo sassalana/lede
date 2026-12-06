@@ -3,6 +3,8 @@
 
 /dts-v1/;
 
+#include <dt-bindings/input/input.h>
+
 #include "rk3528-mangopi-m28.dtsi"
 
 / {
@@ -27,7 +29,7 @@
 		};
 
 		led_work: work {
-			label = "blue:work";
+			label = "red:work";
 			gpios = <&gpio4 RK_PB7 GPIO_ACTIVE_LOW>;
 		};
 
@@ -44,10 +46,96 @@
 		reset-gpios = <&gpio4 RK_PA3 GPIO_ACTIVE_LOW>;
 		shutdown-gpios = <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
 	};
+
+	keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&reset_key_pin>;
+
+		reset {
+			label = "reset";
+			linux,code = <KEY_RESTART>;
+			gpios = <&gpio4 RK_PA0 GPIO_ACTIVE_LOW>;
+			debounce-interval = <50>;
+			wakeup-source;
+		};
+	};
+
+	/*
+	 * 3-pin fan header (1.25 mm): 5V / GND / PWM on pwm3 (GPIO4_C6).
+	 * The kernel drives it from the thermal zone below; see
+	 * docs/field-notes/mangopi-m28c.md for why the vendor temp-trips
+	 * property is not used (mainline pwm-fan has no such binding).
+	 */
+	fan: pwm-fan {
+		compatible = "pwm-fan";
+		#cooling-cells = <2>;
+		pwms = <&pwm3 0 50000 0>;
+		cooling-levels = <50 100 150 200 255>;
+		status = "okay";
+	};
 };
 
 &pwm3 {
 	status = "okay";
+};
+
+&pinctrl {
+	keys {
+		reset_key_pin: reset-key-pin {
+			rockchip,pins = <4 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
+
+&soc_thermal {
+	trips {
+		fan_trip0: fan-trip0 {
+			temperature = <45000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+
+		fan_trip1: fan-trip1 {
+			temperature = <55000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+
+		fan_trip2: fan-trip2 {
+			temperature = <65000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+
+		fan_trip3: fan-trip3 {
+			temperature = <75000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+	};
+
+	cooling-maps {
+		fan_map0 {
+			trip = <&fan_trip0>;
+			cooling-device = <&fan 1 1>;
+		};
+
+		fan_map1 {
+			trip = <&fan_trip1>;
+			cooling-device = <&fan 2 2>;
+		};
+
+		fan_map2 {
+			trip = <&fan_trip2>;
+			cooling-device = <&fan 3 3>;
+		};
+
+		fan_map3 {
+			trip = <&fan_trip3>;
+			cooling-device = <&fan 4 4>;
+		};
+	};
 };
 
 &sdhci {
